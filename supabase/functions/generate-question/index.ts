@@ -11,11 +11,21 @@ serve(async (req) => {
   }
 
   try {
-    const { topic } = await req.json();
+    const { content, count } = await req.json();
     
-    if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
+    if (!content || typeof content !== 'string' || content.trim().length === 0) {
       return new Response(
-        JSON.stringify({ error: 'Topic is required and must be a non-empty string' }), 
+        JSON.stringify({ error: 'Content is required and must be a non-empty string' }), 
+        {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    if (!count || typeof count !== 'number' || count < 1 || count > 50) {
+      return new Response(
+        JSON.stringify({ error: 'Count must be a number between 1 and 50' }), 
         {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -35,26 +45,33 @@ serve(async (req) => {
       );
     }
 
-    console.log('Generating question for topic:', topic);
+    console.log('Generating questions from content, count:', count);
 
-    const systemPrompt = `Bạn là một giáo viên chuyên nghiệp. Nhiệm vụ của bạn là tạo câu hỏi trắc nghiệm chất lượng cao.
+    const systemPrompt = `Bạn là một giáo viên chuyên nghiệp. Nhiệm vụ của bạn là tạo câu hỏi trắc nghiệm chất lượng cao từ nội dung bài học.
 
 QUAN TRỌNG: Bạn PHẢI trả về JSON hợp lệ theo định dạng chính xác sau:
 {
-  "question": "Câu hỏi của bạn ở đây?",
-  "options": {
-    "A": "Lựa chọn A",
-    "B": "Lựa chọn B", 
-    "C": "Lựa chọn C",
-    "D": "Lựa chọn D"
-  },
-  "correctAnswer": "A"
+  "questions": [
+    {
+      "question": "Câu hỏi của bạn ở đây?",
+      "options": {
+        "A": "Lựa chọn A",
+        "B": "Lựa chọn B", 
+        "C": "Lựa chọn C",
+        "D": "Lựa chọn D"
+      },
+      "correctAnswer": "A"
+    }
+  ]
 }
 
 Yêu cầu:
-- Câu hỏi phải rõ ràng, chính xác và có độ khó vừa phải
+- Tạo CHÍNH XÁC số câu hỏi được yêu cầu
+- Câu hỏi phải dựa trên nội dung bài học được cung cấp
+- Mỗi câu hỏi phải rõ ràng, chính xác và có độ khó vừa phải
 - 4 đáp án phải hợp lý, chỉ có 1 đáp án đúng
 - correctAnswer phải là một trong: "A", "B", "C", hoặc "D"
+- Câu hỏi phải đa dạng và bao phủ các phần khác nhau của bài học
 - Không thêm bất kỳ text nào ngoài JSON`;
 
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
@@ -67,7 +84,7 @@ Yêu cầu:
         model: 'google/gemini-2.5-flash',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Tạo một câu hỏi trắc nghiệm về chủ đề: "${topic}"` }
+          { role: 'user', content: `Dựa trên nội dung bài học sau, hãy tạo ${count} câu hỏi trắc nghiệm:\n\n${content}` }
         ],
         temperature: 0.8,
       }),
@@ -112,28 +129,34 @@ Yêu cầu:
     console.log('AI Response:', aiResponse);
 
     // Parse JSON từ response
-    let questionData;
+    let questionsData;
     try {
       // Tìm JSON trong response
       const jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        questionData = JSON.parse(jsonMatch[0]);
+        questionsData = JSON.parse(jsonMatch[0]);
       } else {
         throw new Error('No JSON found in response');
       }
 
       // Validate structure
-      if (!questionData.question || !questionData.options || !questionData.correctAnswer) {
-        throw new Error('Invalid question structure');
+      if (!questionsData.questions || !Array.isArray(questionsData.questions)) {
+        throw new Error('Invalid questions structure');
       }
 
-      if (!['A', 'B', 'C', 'D'].includes(questionData.correctAnswer)) {
-        throw new Error('Invalid correctAnswer value');
-      }
+      // Validate each question
+      for (const q of questionsData.questions) {
+        if (!q.question || !q.options || !q.correctAnswer) {
+          throw new Error('Invalid question structure');
+        }
 
-      if (!questionData.options.A || !questionData.options.B || 
-          !questionData.options.C || !questionData.options.D) {
-        throw new Error('Missing options');
+        if (!['A', 'B', 'C', 'D'].includes(q.correctAnswer)) {
+          throw new Error('Invalid correctAnswer value');
+        }
+
+        if (!q.options.A || !q.options.B || !q.options.C || !q.options.D) {
+          throw new Error('Missing options');
+        }
       }
 
     } catch (parseError) {
@@ -147,7 +170,7 @@ Yêu cầu:
       );
     }
 
-    return new Response(JSON.stringify(questionData), {
+    return new Response(JSON.stringify(questionsData), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
