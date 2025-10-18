@@ -17,6 +17,11 @@ interface Question {
     D: string;
   };
   correctAnswer: string;
+  explanation?: string;
+  source_quote?: string;
+  source_offset?: { start: number; end: number };
+  difficulty?: number;
+  concept_tags?: string[];
 }
 
 const Index = () => {

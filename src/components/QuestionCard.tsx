@@ -11,6 +11,11 @@ interface Question {
     D: string;
   };
   correctAnswer: string;
+  explanation?: string;
+  source_quote?: string;
+  source_offset?: { start: number; end: number };
+  difficulty?: number;
+  concept_tags?: string[];
 }
 
 interface QuestionCardProps {
@@ -62,6 +67,20 @@ const QuestionCard = ({ question, selectedAnswer, showResult, onAnswerSelect }: 
         <p className="text-lg text-foreground">{question.question}</p>
       </div>
 
+      {/* Meta info */}
+      {(question.difficulty || (question.concept_tags && question.concept_tags.length > 0)) && (
+        <div className="mb-4 text-sm text-muted-foreground flex flex-wrap gap-3">
+          {typeof question.difficulty === 'number' && (
+            <span className="inline-flex items-center px-2 py-1 rounded bg-muted">Độ khó: {question.difficulty}</span>
+          )}
+          {question.concept_tags && question.concept_tags.length > 0 && (
+            <span className="inline-flex items-center px-2 py-1 rounded bg-muted">
+              Thẻ: {question.concept_tags.join(', ')}
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="space-y-3">
         <h3 className="text-lg font-semibold mb-4">Chọn đáp án của bạn:</h3>
         {(Object.entries(question.options) as [string, string][]).map(([key, value]) => (
@@ -84,12 +103,28 @@ const QuestionCard = ({ question, selectedAnswer, showResult, onAnswerSelect }: 
       </div>
 
       {showResult && (
-        <div className="mt-6 p-4 rounded-lg bg-muted animate-fade-in">
-          <p className="text-sm text-muted-foreground">
-            {selectedAnswer === question.correctAnswer
-              ? "🎉 Xuất sắc! Bạn đã trả lời đúng!"
-              : `💡 Đáp án đúng là: ${question.correctAnswer}. ${question.options[question.correctAnswer as keyof typeof question.options]}`}
-          </p>
+        <div className="mt-6 space-y-3 animate-fade-in">
+          <div className="p-4 rounded-lg bg-muted">
+            <p className="text-sm text-muted-foreground">
+              {selectedAnswer === question.correctAnswer
+                ? "🎉 Xuất sắc! Bạn đã trả lời đúng!"
+                : `💡 Đáp án đúng là: ${question.correctAnswer}. ${question.options[question.correctAnswer as keyof typeof question.options]}`}
+            </p>
+          </div>
+
+          {question.explanation && (
+            <div className="p-4 rounded-lg bg-muted">
+              <p className="text-sm"><span className="font-semibold">Giải thích:</span> {question.explanation}</p>
+            </div>
+          )}
+
+          {question.source_quote && (
+            <div className="p-4 rounded-lg bg-muted">
+              <p className="text-sm">
+                <span className="font-semibold">Trích dẫn:</span> “{question.source_quote}”
+              </p>
+            </div>
+          )}
         </div>
       )}
     </Card>
